@@ -1,0 +1,7 @@
+node_modules/
+dist/
+admin/dist/
+uploads/
+.env
+*.log
+.npm-cache/
