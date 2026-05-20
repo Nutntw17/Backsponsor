@@ -20,11 +20,16 @@ const CREATE_TABLES = `
   CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
-    description TEXT NOT NULL,
-    date DATETIME NOT NULL,
+    date TEXT NOT NULL,
     location TEXT NOT NULL,
+    shortDescription TEXT NOT NULL,
+    longDescription TEXT NOT NULL,
     image_url TEXT,
-    packages TEXT, -- JSON array of packages
+    boothPrice INTEGER DEFAULT 0,
+    deadline TEXT NOT NULL,
+    tags TEXT NOT NULL,
+    remainingSeats INTEGER DEFAULT 0,
+    totalSeats INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 

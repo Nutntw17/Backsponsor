@@ -42,21 +42,15 @@ export class EventController {
     reply: FastifyReply
   ) {
     try {
-      const { title, description, date, location, image_url } = request.body;
+      const { title, date, location, shortDescription, longDescription, deadline, tags } = request.body;
 
-      if (!title || !description || !date || !location) {
+      if (!title || !date || !location || !shortDescription || !longDescription || !deadline || !tags) {
         return reply
           .status(400)
-          .send(error("Title, description, date, and location are required"));
+          .send(error("Title, date, location, shortDescription, longDescription, deadline, and tags are required"));
       }
 
-      const event = await this.eventService.create({
-        title,
-        description,
-        date,
-        location,
-        image_url,
-      });
+      const event = await this.eventService.create(request.body);
 
       return reply
         .status(201)

@@ -2,16 +2,57 @@ import { FastifyInstance } from "fastify";
 import { EventController } from "./event.controller";
 import { EventService } from "./event.service";
 
+const localizedStringSchema = {
+  type: "object",
+  properties: {
+    th: { type: "string" },
+    en: { type: "string" }
+  },
+  required: ["th", "en"]
+};
+
+const localizedStringArraySchema = {
+  type: "object",
+  properties: {
+    th: { type: "array", items: { type: "string" } },
+    en: { type: "array", items: { type: "string" } }
+  },
+  required: ["th", "en"]
+};
+
 const eventResponseSchema = {
   type: "object",
   properties: {
     id: { type: "number" },
-    title: { type: "string" },
-    description: { type: "string" },
-    date: { type: "string" },
-    location: { type: "string" },
+    title: localizedStringSchema,
+    date: localizedStringSchema,
+    location: localizedStringSchema,
+    shortDescription: localizedStringSchema,
+    longDescription: localizedStringSchema,
     image_url: { type: "string", nullable: true },
+    boothPrice: { type: "number" },
+    deadline: localizedStringSchema,
+    tags: localizedStringArraySchema,
+    remainingSeats: { type: "number" },
+    totalSeats: { type: "number" },
     created_at: { type: "string" },
+  },
+};
+
+const eventInputSchema = {
+  type: "object",
+  properties: {
+    title: localizedStringSchema,
+    date: localizedStringSchema,
+    location: localizedStringSchema,
+    shortDescription: localizedStringSchema,
+    longDescription: localizedStringSchema,
+    image_url: { type: "string" },
+    boothPrice: { type: "number" },
+    deadline: localizedStringSchema,
+    tags: localizedStringArraySchema,
+    remainingSeats: { type: "number" },
+    totalSeats: { type: "number" }
   },
 };
 
@@ -83,15 +124,8 @@ export default async function eventRoutes(fastify: FastifyInstance) {
         summary: "Create event (Admin)",
         security: [{ bearerAuth: [] }],
         body: {
-          type: "object",
-          required: ["title", "description", "date", "location"],
-          properties: {
-            title: { type: "string" },
-            description: { type: "string" },
-            date: { type: "string", format: "date-time" },
-            location: { type: "string" },
-            image_url: { type: "string" },
-          },
+          ...eventInputSchema,
+          required: ["title", "date", "location", "shortDescription", "longDescription", "deadline", "tags"]
         },
         response: {
           201: {
@@ -122,16 +156,7 @@ export default async function eventRoutes(fastify: FastifyInstance) {
             id: { type: "string" },
           },
         },
-        body: {
-          type: "object",
-          properties: {
-            title: { type: "string" },
-            description: { type: "string" },
-            date: { type: "string", format: "date-time" },
-            location: { type: "string" },
-            image_url: { type: "string" },
-          },
-        },
+        body: eventInputSchema,
       },
     },
     eventController.update.bind(eventController) as any

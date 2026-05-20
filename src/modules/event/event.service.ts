@@ -1,33 +1,46 @@
 import Database from "better-sqlite3";
 
+export interface LocalizedString {
+  th: string;
+  en: string;
+}
+
+export interface LocalizedStringArray {
+  th: string[];
+  en: string[];
+}
+
 export interface Event {
   id: number;
-  title: string;
-  description: string;
-  date: string;
-  location: string;
+  title: LocalizedString;
+  date: LocalizedString;
+  location: LocalizedString;
+  shortDescription: LocalizedString;
+  longDescription: LocalizedString;
   image_url: string | null;
-  packages: any | null; // Added JSON packages support
+  boothPrice: number;
+  deadline: LocalizedString;
+  tags: LocalizedStringArray;
+  remainingSeats: number;
+  totalSeats: number;
   created_at: string;
 }
 
 export interface CreateEventInput {
-  title: string;
-  description: string;
-  date: string;
-  location: string;
+  title: LocalizedString;
+  date: LocalizedString;
+  location: LocalizedString;
+  shortDescription: LocalizedString;
+  longDescription: LocalizedString;
   image_url?: string;
-  packages?: any; // Added packages
+  boothPrice: number;
+  deadline: LocalizedString;
+  tags: LocalizedStringArray;
+  remainingSeats: number;
+  totalSeats: number;
 }
 
-export interface UpdateEventInput {
-  title?: string;
-  description?: string;
-  date?: string;
-  location?: string;
-  image_url?: string;
-  packages?: any; // Added packages
-}
+export type UpdateEventInput = Partial<CreateEventInput>;
 
 export class EventService {
   private statements: {
@@ -40,50 +53,68 @@ export class EventService {
 
   constructor(private db: Database.Database) {
     this.statements = {
-      findAll: this.db.prepare("SELECT * FROM events ORDER BY date DESC"),
+      findAll: this.db.prepare("SELECT * FROM events ORDER BY id ASC"),
       findById: this.db.prepare("SELECT * FROM events WHERE id = ?"),
       create: this.db.prepare(
-        `INSERT INTO events (title, description, date, location, image_url, packages) VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO events (title, date, location, shortDescription, longDescription, image_url, boothPrice, deadline, tags, remainingSeats, totalSeats) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ),
       update: this.db.prepare(
-        `UPDATE events SET title = ?, description = ?, date = ?, location = ?, image_url = ?, packages = ? WHERE id = ?`
+        `UPDATE events SET title = ?, date = ?, location = ?, shortDescription = ?, longDescription = ?, image_url = ?, boothPrice = ?, deadline = ?, tags = ?, remainingSeats = ?, totalSeats = ? WHERE id = ?`
       ),
       delete: this.db.prepare("DELETE FROM events WHERE id = ?")
     };
   }
 
-  private parsePackages(packagesStr: any): any {
-    if (typeof packagesStr === "string") {
+  private parseJson(str: any, defaultVal: any = {}): any {
+    if (typeof str === "string") {
       try {
-        return JSON.parse(packagesStr);
+        return JSON.parse(str);
       } catch {
-        return null;
+        return defaultVal;
       }
     }
-    return packagesStr;
+    return str || defaultVal;
+  }
+
+  private mapRowToEvent(row: any): Event {
+    return {
+      ...row,
+      title: this.parseJson(row.title),
+      date: this.parseJson(row.date),
+      location: this.parseJson(row.location),
+      shortDescription: this.parseJson(row.shortDescription),
+      longDescription: this.parseJson(row.longDescription),
+      deadline: this.parseJson(row.deadline),
+      tags: this.parseJson(row.tags, { th: [], en: [] }),
+    };
   }
 
   async findAll(): Promise<Event[]> {
-    const rows = this.statements.findAll.all() as Event[];
-    return rows.map(r => ({ ...r, packages: this.parsePackages(r.packages) }));
+    const rows = this.statements.findAll.all() as any[];
+    return rows.map(r => this.mapRowToEvent(r));
   }
 
   async findById(id: number): Promise<Event | null> {
-    const row = this.statements.findById.get(id) as Event | undefined;
+    const row = this.statements.findById.get(id) as any | undefined;
     if (row) {
-        return { ...row, packages: this.parsePackages(row.packages) };
+        return this.mapRowToEvent(row);
     }
     return null;
   }
 
   async create(input: CreateEventInput): Promise<Event> {
     const info = this.statements.create.run(
-      input.title,
-      input.description,
-      input.date,
-      input.location,
+      JSON.stringify(input.title),
+      JSON.stringify(input.date),
+      JSON.stringify(input.location),
+      JSON.stringify(input.shortDescription),
+      JSON.stringify(input.longDescription),
       input.image_url || null,
-      input.packages ? JSON.stringify(input.packages) : null
+      input.boothPrice,
+      JSON.stringify(input.deadline),
+      JSON.stringify(input.tags),
+      input.remainingSeats,
+      input.totalSeats
     );
     return this.findById(info.lastInsertRowid as number) as Promise<Event>;
   }
@@ -93,21 +124,31 @@ export class EventService {
     if (!existing) return null;
 
     const updated = {
-      title: input.title ?? existing.title,
-      description: input.description ?? existing.description,
-      date: input.date ?? existing.date,
-      location: input.location ?? existing.location,
+      title: input.title ? JSON.stringify(input.title) : JSON.stringify(existing.title),
+      date: input.date ? JSON.stringify(input.date) : JSON.stringify(existing.date),
+      location: input.location ? JSON.stringify(input.location) : JSON.stringify(existing.location),
+      shortDescription: input.shortDescription ? JSON.stringify(input.shortDescription) : JSON.stringify(existing.shortDescription),
+      longDescription: input.longDescription ? JSON.stringify(input.longDescription) : JSON.stringify(existing.longDescription),
       image_url: input.image_url !== undefined ? input.image_url : existing.image_url,
-      packages: input.packages !== undefined ? (input.packages ? JSON.stringify(input.packages) : null) : (existing.packages ? JSON.stringify(existing.packages) : null)
+      boothPrice: input.boothPrice !== undefined ? input.boothPrice : existing.boothPrice,
+      deadline: input.deadline ? JSON.stringify(input.deadline) : JSON.stringify(existing.deadline),
+      tags: input.tags ? JSON.stringify(input.tags) : JSON.stringify(existing.tags),
+      remainingSeats: input.remainingSeats !== undefined ? input.remainingSeats : existing.remainingSeats,
+      totalSeats: input.totalSeats !== undefined ? input.totalSeats : existing.totalSeats,
     };
 
     this.statements.update.run(
       updated.title,
-      updated.description,
       updated.date,
       updated.location,
+      updated.shortDescription,
+      updated.longDescription,
       updated.image_url,
-      updated.packages,
+      updated.boothPrice,
+      updated.deadline,
+      updated.tags,
+      updated.remainingSeats,
+      updated.totalSeats,
       id
     );
 
